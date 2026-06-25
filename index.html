@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fruit Merge Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: white;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 8px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+            font-weight: 600;
+        }
+
+        .stat {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 12px 24px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-label {
+            display: block;
+            font-size: 0.8em;
+            opacity: 0.9;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 1.4em;
+        }
+
+        .game-board {
+            width: 100%;
+            aspect-ratio: 9 / 16;
+            background: linear-gradient(to bottom, #fff9e6 0%, #ffe6e6 100%);
+            border-radius: 20px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .fruit {
+            position: absolute;
+            cursor: grab;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            transition: transform 0.1s;
+            border-radius: 50%;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .fruit:hover {
+            transform: scale(1.05);
+        }
+
+        .fruit:active {
+            cursor: grabbing;
+        }
+
+        .fruit.merged {
+            animation: merge 0.4s ease-out;
+        }
+
+        @keyframes merge {
+            0% {
+                transform: scale(1.2);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px 30px;
+            font-size: 1.1em;
+            font-weight: 600;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-drop {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            flex: 2;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-drop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn-drop:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn-drop:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-reset {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-reset:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .info {
+            color: rgba(255, 255, 255, 0.8);
+            text-align: center;
+            font-size: 0.95em;
+            line-height: 1.6;
+        }
+
+        .combo {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 1.1em;
+            opacity: 0;
+            animation: comboFade 1s ease-out;
+            pointer-events: none;
+        }
+
+        .combo.active {
+            animation: comboPop 0.6s ease-out;
+        }
+
+        @keyframes comboPop {
+            0% {
+                opacity: 1;
+                transform: scale(0.8) translateY(-20px);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(1) translateY(-100px);
+            }
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .stats {
+                gap: 20px;
+                font-size: 1em;
+            }
+
+            .stat {
+                padding: 10px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍎 Fruit Merge</h1>
+            <div class="stats">
+                <div class="stat">
+                    <span class="stat-label">SCORE</span>
+                    <span class="stat-value" id="score">0</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-label">FRUITS</span>
+                    <span class="stat-value" id="fruitCount">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="game-board" id="gameBoard">
+            <div class="combo" id="comboDisplay"></div>
+        </div>
+
+        <div class="controls">
+            <button class="btn-drop" id="dropBtn">Drop Fruit</button>
+            <button class="btn-reset" id="resetBtn">Reset</button>
+        </div>
+
+        <div class="info">
+            💡 Click "Drop Fruit" or press <strong>SPACE</strong> to drop fruits from the top.<br>
+            Merge identical fruits to create new ones and earn points!
+        </div>
+    </div>
+
+    <script>
+        const gameBoard = document.getElementById('gameBoard');
+        const scoreDisplay = document.getElementById('score');
+        const fruitCountDisplay = document.getElementById('fruitCount');
+        const dropBtn = document.getElementById('dropBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const comboDisplay = document.getElementById('comboDisplay');
+
+        const GRAVITY = 0.6;
+        const BOUNCE = -0.4;
+        const FRICTION = 0.98;
+        const MERGE_DISTANCE = 35;
+
+        const FRUITS = [
+            { level: 1, emoji: '🍒', radius: 20, points: 10 },
+            { level: 2, emoji: '🍓', radius: 25, points: 20 },
+            { level: 3, emoji: '🍊', radius: 30, points: 40 },
+            { level: 4, emoji: '🍎', radius: 35, points: 80 },
+            { level: 5, emoji: '🍉', radius: 45, points: 160 },
+        ];
+
+        let fruits = [];
+        let score = 0;
+        let combo = 0;
+        let nextFruitId = 0;
+
+        class Fruit {
+            constructor(x, y, level) {
+                this.id = nextFruitId++;
+                this.x = x;
+                this.y = y;
+                this.level = level;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = 0;
+                this.element = document.createElement('div');
+                this.element.className = 'fruit';
+                this.element.textContent = FRUITS[level - 1].emoji;
+                this.element.style.width = this.radius * 2 + 'px';
+                this.element.style.height = this.radius * 2 + 'px';
+                this.element.style.background = this.getColor();
+                gameBoard.appendChild(this.element);
+                this.update();
+            }
+
+            get data() {
+                return FRUITS[this.level - 1];
+            }
+
+            get radius() {
+                return this.data.radius;
+            }
+
+            getColor() {
+                const colors = [
+                    'linear-gradient(135deg, #e74c3c, #c0392b)',
+                    'linear-gradient(135deg, #e91e63, #c2185b)',
+                    'linear-gradient(135deg, #ff9800, #f57c00)',
+                    'linear-gradient(135deg, #4caf50, #388e3c)',
+                    'linear-gradient(135deg, #2196f3, #1976d2)',
+                ];
+                return colors[this.level - 1];
+            }
+
+            update() {
+                const boardRect = gameBoard.getBoundingClientRect();
+                const boardWidth = boardRect.width;
+                const boardHeight = boardRect.height;
+
+                // Apply gravity
+                this.vy += GRAVITY;
+                this.vy *= FRICTION;
+                this.vx *= FRICTION;
+
+                // Update position
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // Boundary collision
+                if (this.x - this.radius < 0) {
+                    this.x = this.radius;
+                    this.vx *= BOUNCE;
+                }
+                if (this.x + this.radius > boardWidth) {
+                    this.x = boardWidth - this.radius;
+                    this.vx *= BOUNCE;
+                }
+                if (this.y + this.radius > boardHeight) {
+                    this.y = boardHeight - this.radius;
+                    this.vy *= BOUNCE;
+                    this.vy *= 0.8;
+                }
+                if (this.y < this.radius) {
+                    this.y = this.radius;
+                    this.vy = 0;
+                }
+
+                this.element.style.left = (this.x - this.radius) + 'px';
+                this.element.style.top = (this.y - this.radius) + 'px';
+            }
+
+            canMergeWith(other) {
+                return this.level === other.level &&
+                       this.level < FRUITS.length &&
+                       Math.hypot(this.x - other.x, this.y - other.y) < MERGE_DISTANCE;
+            }
+
+            remove() {
+                this.element.remove();
+            }
+        }
+
+        function dropFruit() {
+            const level = Math.floor(Math.random() * 3) + 1;
+            const x = 50 + Math.random() * (gameBoard.offsetWidth - 100);
+            new Fruit(x, 30, level);
+            fruits.push(fruits[fruits.length - 1] || new Fruit(x, 30, level));
+        }
+
+        function dropFruit() {
+            const boardWidth = gameBoard.offsetWidth;
+            const level = Math.floor(Math.random() * 3) + 1;
+            const x = Math.random() * boardWidth;
+            const fruit = new Fruit(x, 20, level);
+            fruits.push(fruit);
+            dropBtn.disabled = fruits.length >= 20;
+        }
+
+        function mergeFruits() {
+            let merged = false;
+            for (let i = 0; i < fruits.length; i++) {
+                for (let j = i + 1; j < fruits.length; j++) {
+                    if (fruits[i].canMergeWith(fruits[j])) {
+                        const fruit1 = fruits[i];
+                        const fruit2 = fruits[j];
+
+                        // Create new merged fruit
+                        const newLevel = fruit1.level + 1;
+                        const newX = (fruit1.x + fruit2.x) / 2;
+                        const newY = (fruit1.y + fruit2.y) / 2;
+                        const newFruit = new Fruit(newX, newY, newLevel);
+                        newFruit.element.classList.add('merged');
+
+                        // Update score and combo
+                        const points = FRUITS[newLevel - 1].points;
+                        score += points * (combo + 1);
+                        combo++;
+
+                        // Show combo
+                        if (combo > 1) {
+                            showCombo(combo + 'x COMBO!');
+                        }
+
+                        // Remove old fruits
+                        fruit1.remove();
+                        fruit2.remove();
+                        fruits.splice(j, 1);
+                        fruits.splice(i, 1);
+                        fruits.push(newFruit);
+
+                        merged = true;
+                        break;
+                    }
+                }
+                if (merged) break;
+            }
+
+            if (!merged && combo > 0) {
+                combo = 0;
+            }
+
+            updateUI();
+        }
+
+        function showCombo(text) {
+            comboDisplay.textContent = text;
+            comboDisplay.classList.remove('active');
+            void comboDisplay.offsetWidth; // Trigger reflow
+            comboDisplay.classList.add('active');
+        }
+
+        function updateUI() {
+            scoreDisplay.textContent = score;
+            fruitCountDisplay.textContent = fruits.length;
+        }
+
+        function reset() {
+            fruits.forEach(f => f.remove());
+            fruits = [];
+            score = 0;
+            combo = 0;
+            updateUI();
+            dropBtn.disabled = false;
+        }
+
+        function gameLoop() {
+            fruits.forEach(fruit => fruit.update());
+            mergeFruits();
+            requestAnimationFrame(gameLoop);
+        }
+
+        dropBtn.addEventListener('click', dropFruit);
+        resetBtn.addEventListener('click', reset);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                dropFruit();
+            }
+        });
+
+        updateUI();
+        gameLoop();
+    </script>
+</body>
+</html>
